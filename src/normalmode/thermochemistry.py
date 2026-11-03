@@ -130,15 +130,71 @@ def freqs_au_to_cm1(freqs_au):
     return np.asarray(freqs_au, dtype=float) * AU_ANGULAR_FREQUENCY_TO_CM1
 
 
-def _all_electronic(thermo, multiplicity, temp):
+@dataclass
+class ElectronicContributions:
+    partition_function: float
+    internal_energy: float
+    free_energy: float
+    entropy: float
+    heat_capacity: float
+
+
+def electronic_contributions(levels, temp):
+    """Electronic q, U, F, S and Cv per mole (Hartree, Hartree/K) from the
+    levels (energy above the ground level in cm-1, degeneracy)."""
     rt = RGAS_AU * temp
-    pf = float(multiplicity) if multiplicity and multiplicity > 0.0 else 1.0
-    free_energy = -rt * math.log(pf)
-    entropy = -free_energy / temp
-    thermo.pfelec = pf
-    thermo.felec = free_energy
-    thermo.gelec = free_energy
-    thermo.selec = entropy
+    q = sum_x = sum_x2 = 0.0
+    for eps, g in levels:
+        x = CM1_TO_K * eps / temp
+        w = g * math.exp(-x)
+        q += w
+        sum_x += w * x
+        sum_x2 += w * x * x
+    mean, mean_sq = sum_x / q, sum_x2 / q
+    internal_energy = rt * mean
+    free_energy = -rt * math.log(q)
+    return ElectronicContributions(
+        partition_function=q,
+        internal_energy=internal_energy,
+        free_energy=free_energy,
+        entropy=(internal_energy - free_energy) / temp,
+        heat_capacity=RGAS_AU * (mean_sq - mean * mean),
+    )
+
+
+def parse_electronic_levels(value):
+    """(energy in cm-1, degeneracy) pairs, sorted by energy; the lowest lies at 0."""
+    if value is None:
+        return []
+    levels = []
+    for entry in value:
+        try:
+            eps, g = entry
+            eps, g = float(eps), float(g)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"electronic level {entry!r} must be a pair (energy in cm-1, degeneracy)") from exc
+        if not math.isfinite(eps) or eps < 0.0 or not math.isfinite(g) or g <= 0.0:
+            raise ValueError(f"electronic level {entry!r} needs an energy >= 0 cm-1 and a degeneracy > 0")
+        levels.append((eps, g))
+    levels.sort()
+    if levels and levels[0][0] != 0.0:
+        raise ValueError(f"the lowest electronic level lies at {levels[0][0]} cm-1; it must lie at 0")
+    return levels
+
+
+def _all_electronic(thermo, multiplicity, temp, electronic_levels=None):
+    levels = electronic_levels
+    if not levels:
+        levels = [(0.0, float(multiplicity) if multiplicity and multiplicity > 0.0 else 1.0)]
+    e = electronic_contributions(levels, temp)
+    thermo.pfelec = e.partition_function
+    thermo.uelec = e.internal_energy
+    thermo.helec = e.internal_energy
+    thermo.felec = e.free_energy
+    thermo.gelec = e.free_energy
+    thermo.selec = e.entropy
+    thermo.cvelec = e.heat_capacity
+    thermo.cpelec = e.heat_capacity
 
 
 def _all_translation(thermo, mass_amu_total, pressure, temp):
@@ -268,7 +324,7 @@ def _all_vibrations(thermo, freqs_cm1, temp, freq_cutoff):
         thermo.pfvib *= pf_mode
 
 
-def eval_thermo(freqs_cm1, brot_cm1, mass_amu_total, multiplicity, temp, pressure, freq_cutoff, *, symmetry_number=1.0, chirality_number=1.0):
+def eval_thermo(freqs_cm1, brot_cm1, mass_amu_total, multiplicity, temp, pressure, freq_cutoff, *, symmetry_number=1.0, chirality_number=1.0, electronic_levels=None):
     symmetry_number = float(symmetry_number)
     chirality_number = float(chirality_number)
     if not np.isfinite(symmetry_number) or symmetry_number <= 0.0:
@@ -277,7 +333,7 @@ def eval_thermo(freqs_cm1, brot_cm1, mass_amu_total, multiplicity, temp, pressur
         raise ValueError("chirality_number must be finite and positive")
 
     thermo = ThermoResults()
-    _all_electronic(thermo, multiplicity, temp)
+    _all_electronic(thermo, multiplicity, temp, parse_electronic_levels(electronic_levels))
     _all_translation(thermo, mass_amu_total, pressure, temp)
     _all_rotations(thermo, brot_cm1, temp, symmetry_number, chirality_number)
     _all_vibrations(thermo, freqs_cm1, temp, freq_cutoff)
@@ -371,6 +427,7 @@ def thermochemistry_analysis(
     temp=298.15,
     pressure=101325.0,
     multiplicity=1,
+    electronic_levels=None,
     qrrho_cutoff=50.0,
     symmetry_number=1.0,
     chirality_number=1.0,
@@ -400,6 +457,7 @@ def thermochemistry_analysis(
         float(qrrho_cutoff),
         symmetry_number=float(symmetry_number),
         chirality_number=float(chirality_number),
+        electronic_levels=electronic_levels,
     )
     if print_report:
         print_thermo(

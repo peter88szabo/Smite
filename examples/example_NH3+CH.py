@@ -86,6 +86,19 @@ if __name__ == '__main__':
     'wfu': False
     }
 
+    qcinput_PSi4_doublet = {
+    'qchem': 'Psi4',
+    'path': '',
+    'nproc': 4,
+    'functional': 'pbe0',
+    'basis': 'def2-SVP',
+    'charge': 0,
+    'multiplicity': 2,
+     'additional': '',
+    'wfu': False
+    }
+
+
     import os
     nproc = qcinput_PySCF_singlet['nproc']
     os.environ['OMP_NUM_THREADS'] = str(nproc)
@@ -119,7 +132,7 @@ if __name__ == '__main__':
     NH3  = Fragment.Polyatom_Init(fname='NH3', qchem=qcinput_PySCF_singlet, xyz=xyz_NH3, random_rot=True)
     #zzallyl.Specify_Mode_Sampling(init_vib_type='ZPE', init_rot_type='Jfix', jrot=0, fix_quantum=fix_quantum)
     #zzallyl.Specify_Mode_Sampling(init_vib_type='ZPE', init_rot_type='Temp', temp=300.0)
-    NH3.Specify_Mode_Sampling(init_vib_type='ZPE', init_rot_type='Jfix', jrot=10)
+    NH3.Specify_Mode_Sampling(init_vib_type='ZPE', init_rot_type='Temp', temp=300.0)
 
     #doublet CH radical optimized by XTB
     req_CH = 1.094 #Angstrom
@@ -142,8 +155,8 @@ if __name__ == '__main__':
 
     print("\nReaction of NH3 + CH\n")
 
-    reaction =  Collision(NH3, CH, qchem=qcinput_PySCF_doublet) 
-    reaction.Specify_Collision_Sampling(Rini=6.0, bmax=5.0, bsampling=True, Ecoll_thermal=True, temp=100.0)
+    reaction =  Collision(NH3, CH, qchem=qcinput_PSi4_doublet) 
+    reaction.Specify_Collision_Sampling(Rini=6.0, bmax=4.0, bsampling=True, Ecoll_thermal=True, temp=100.0)
 
     reaction.sample_and_run_collision(integrator='leapfrog', integrator_order=4, timestep=0.7, maxstep=10000, iprint=4, pairs_to_stop=pairs_to_test)
 

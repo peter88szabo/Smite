@@ -39,6 +39,7 @@ COMMON_OPTIONAL_KEYS = {
     "_last_energy_cache",
     "_qchem_validated",
     "backend_retry_after_cleanup",
+    "electronic_levels",
     "force_hessian_recalc",
     "hessian_dx",
     "hessian_keyword",

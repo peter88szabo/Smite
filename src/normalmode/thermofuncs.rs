@@ -103,11 +103,73 @@ pub fn freqs_au_to_cm1(freqs_au: &[f64]) -> Vec<f64> {
         .collect()
 }
 
+/// Electronic contributions per mole (Hartree, Hartree/K), from levels (energy above the ground level in cm-1,
+/// degeneracy), with x_j = eps_j / (k_B T):
+///   q = sum_j g_j e^(-x_j),  U = H = RT <x>,  F = G = -RT ln q,  S = (U - F)/T,  Cv = Cp = R (<x^2> - <x>^2),
+/// where <f> = sum_j g_j f(x_j) e^(-x_j) / q (canonical averages over the levels).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ElectronicContributions {
+    pub partition_function: f64,
+    pub internal_energy: f64,
+    pub free_energy: f64,
+    pub entropy: f64,
+    pub heat_capacity: f64,
+}
+
+pub fn electronic_contributions(levels: &[(f64, f64)], temp: f64) -> ElectronicContributions {
+    let rt = RGAS_AU * temp;
+    let (mut q, mut sum_x, mut sum_x2) = (0.0, 0.0, 0.0);
+    for &(eps, g) in levels {
+        let x = CM1_TO_K * eps / temp;
+        let w = g * (-x).exp();
+        q += w;
+        sum_x += w * x;
+        sum_x2 += w * x * x;
+    }
+    let (mean, mean_sq) = (sum_x / q, sum_x2 / q);
+    let internal_energy = rt * mean;
+    let free_energy = -rt * q.ln();
+    ElectronicContributions {
+        partition_function: q,
+        internal_energy,
+        free_energy,
+        entropy: (internal_energy - free_energy) / temp,
+        heat_capacity: RGAS_AU * (mean_sq - mean * mean),
+    }
+}
+
+/// `eval_thermo_with_electronic_levels` with the ground level alone, of degeneracy `multiplicity` (1 if not positive).
 pub fn eval_thermo(
     freqs_cm1: &[f64],
     brot_cm1: &[f64],
     mass_amu_total: f64,
     multiplicity: f64,
+    temp: f64,
+    pressure: f64,
+    freq_cutoff: f64,
+    symmetry_number: f64,
+    chirality_number: f64,
+) -> ThermoResults {
+    let ground = [(0.0, if multiplicity > 0.0 { multiplicity } else { 1.0 })];
+    eval_thermo_with_electronic_levels(
+        freqs_cm1,
+        brot_cm1,
+        mass_amu_total,
+        &ground,
+        temp,
+        pressure,
+        freq_cutoff,
+        symmetry_number,
+        chirality_number,
+    )
+}
+
+/// Thermochemistry with electronic levels (energy above the ground level in cm-1, degeneracy; `electronic_contributions`).
+pub fn eval_thermo_with_electronic_levels(
+    freqs_cm1: &[f64],
+    brot_cm1: &[f64],
+    mass_amu_total: f64,
+    electronic_levels: &[(f64, f64)],
     temp: f64,
     pressure: f64,
     freq_cutoff: f64,
@@ -165,7 +227,7 @@ pub fn eval_thermo(
         zpe: 0.0,
     };
 
-    all_electronic(&mut thermo, multiplicity, temp);
+    all_electronic(&mut thermo, electronic_levels, temp);
     all_translation(&mut thermo, mass_amu_total, pressure, temp);
     all_rotations(
         &mut thermo,
@@ -308,27 +370,16 @@ pub fn brot_from_coords(xyz_bohr: &[[f64; 3]], mass_amu: &[f64]) -> Vec<f64> {
     vec![brot[0], brot[1], brot[2]]
 }
 
-fn all_electronic(thermo: &mut ThermoResults, multiplicity: f64, temp: f64) {
-    let RT = RGAS_AU * temp;
-    let pf = if multiplicity > 0.0 {
-        multiplicity
-    } else {
-        1.0
-    };
-    let F = -RT * pf.ln();
-    let U = 0.0;
-    let H = 0.0;
-    let S = (U - F) / temp;
-
-    thermo.pfelec = pf;
-    thermo.felec = F;
-    thermo.uelec = U;
-    thermo.helec = H;
-    thermo.selec = S;
-    thermo.gelec = F;
-
-    thermo.cvelec = 0.0;
-    thermo.cpelec = 0.0;
+fn all_electronic(thermo: &mut ThermoResults, electronic_levels: &[(f64, f64)], temp: f64) {
+    let e = electronic_contributions(electronic_levels, temp);
+    thermo.pfelec = e.partition_function;
+    thermo.felec = e.free_energy;
+    thermo.uelec = e.internal_energy;
+    thermo.helec = e.internal_energy;
+    thermo.selec = e.entropy;
+    thermo.gelec = e.free_energy;
+    thermo.cvelec = e.heat_capacity;
+    thermo.cpelec = e.heat_capacity;
 }
 
 fn all_translation(thermo: &mut ThermoResults, mass_amu_total: f64, pressure: f64, temp: f64) {

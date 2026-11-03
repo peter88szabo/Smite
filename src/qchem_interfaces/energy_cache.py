@@ -10,6 +10,7 @@ _NON_MODEL_KEYS = frozenset({
     "_last_energy_cache",
     "_qchem_validated",
     "_unknown_qchem_keys",
+    "electronic_levels",
     "force_hessian_recalc",
     "quiet_hessian",
     "save_hessian",

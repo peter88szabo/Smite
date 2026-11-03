@@ -65,29 +65,67 @@ is worth monitoring on long runs.
 
 ## Installation
 
-From the repository root:
+### Without quantum chemistry backends
+
+From the repository root, install Smite with only its NumPy and SciPy
+dependencies:
 
 ```bash
 pip install -e .
 ```
 
-Optional extras:
+This does not install any quantum chemistry backend. To also install plotting
+tools and the graphical input builder without quantum chemistry backends, use:
+
+```bash
+pip install -e ".[analysis,gui]"
+```
+
+The `all` extra includes PySCF, so use one of the commands above when you want
+an installation without quantum chemistry backends. Sparrow is installed
+separately by users who need it.
+
+### Optional extras
 
 | Extra | Pulls in | Needed for |
 | --- | --- | --- |
 | `analysis` | matplotlib | plots produced by the analysis and scan helpers |
 | `pyscf` | pyscf | the PySCF force backend |
-| `sparrow` | scine-sparrow | the SCINE Sparrow force backend |
+| `sparrow` | scine-sparrow | the `Sparrow_Py` force backend; requires a compatible Sparrow build (see below) |
 | `gui` | PySide6 | the `smite-gui` input builder |
 | `mlpes` | torch, scikit-learn | the machine-learned surfaces in `peslib/H2O+Kr+` |
 | `dev` | build, pytest | running the test suite and building distributions |
-| `all` | matplotlib, pyscf, scine-sparrow, PySide6 | everything except `mlpes` |
+| `all` | matplotlib, pyscf, PySide6 | combined analysis, PySCF, and GUI extras; excludes `sparrow` and `mlpes` |
 
 ```bash
 pip install -e ".[analysis]"
 pip install -e ".[mlpes]"
 pip install -e ".[all]"
 ```
+
+### Installing Sparrow separately
+
+`all` excludes Sparrow. Users who want to use Sparrow are responsible for
+installing a backend compatible with their Python version and operating system.
+For the `Sparrow_Py` backend, explicitly request the Python package:
+
+```bash
+python -m pip install -e ".[sparrow]"
+```
+
+For Smite with the prebuilt `scine-sparrow` 5.2.0 package, use **CPython
+3.10, 3.11, or 3.12 on Linux x86-64** (glibc 2.28 or newer), as listed in the
+[Sparrow PyPI wheels](https://pypi.org/project/scine-sparrow/5.2.0/#files).
+Python 3.13 and 3.14 do not have compatible wheels for this release. If using
+a virtual environment, create it with a supported interpreter, for example
+`python3.12 -m venv .venv-sparrow`, then activate it before installing.
+This Python version restriction concerns `Sparrow_Py`; `Sparrow_bin` uses a
+separately installed executable rather than the Python bindings.
+
+This requires a compatible `scine-sparrow` distribution. For supported platforms,
+source builds, or the separately installed executable used by `Sparrow_bin`, see
+the [SCINE installation documentation](https://scine.ethz.ch/download/sparrow).
+The `all` extra does not install external quantum chemistry executables.
 
 ### Why `mlpes` is not in `all`
 
