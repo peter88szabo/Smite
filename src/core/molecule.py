@@ -10,7 +10,7 @@ from utils.cenmass                import cenmass
 from utils.euler                  import euler_rot          
 from utils.format_and_print       import parse_MDtraj_as_sampling 
 from utils.format_and_print       import parseCheckPoint
-from utils.format_and_print       import parseXYZ
+from utils.format_and_print       import makeXYZ, parseXYZ
 from utils.format_and_print       import print_trajectory
 from utils.atomic_overlap         import check_atomic_overlap
 from utils.atomic_masses          import get_mass_vector 
@@ -367,7 +367,7 @@ class Molecule:
     def optimize_geometry(self, update=True, **kwargs):
         from optimizer import optimize_geometry
 
-        result = optimize_geometry(self.qchem, self.atoms, self.q, **kwargs)
+        result = optimize_geometry(self.qchem, makeXYZ(self.atoms, self.q), **kwargs)
         if update:
             self.q = np.asarray(result.q, dtype=float)
             self.q_ini = np.asarray(result.q, dtype=float)

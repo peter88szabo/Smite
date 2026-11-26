@@ -49,6 +49,19 @@ identical to an ordinary single-surface trajectory.
 | `HO2_3Sigma_negative` | HO2, O2(3-Sigma-minus) channel | Fortran, build with `make` |
 | `OH+CH4` | OH + CH4 | analytic Hessian |
 | `H2O+Kr+` | H2O + Kr(+), two electronic states | machine-learned, needs the `mlpes` extra |
+| `Korny` | Elements, charges and multiplicities in the fitted checkpoint | analytic forces, finite-difference Hessian |
+
+Install Korny in the Python environment running Smite with
+`python -m pip install -e /path/to/Korny`. Set `qchem="PES"`, `pes_name="Korny"`
+and `korny_model` to an absolute Korny checkpoint path. Pass integer `charge`
+and `multiplicity` (2S+1) to select the electronic surface. The original DES
+checkpoint supports singlets. State-dependent models list supported combinations
+in `ForceField.supported_states`. Energies use the dataset's isolated-atom reference.
+`korny_dispersion` accepts `off` (default), `ts`, or `d3` (PBE0-D3(BJ) with ATM).
+For TS, set `korny_volumes` to the separate checkpoint named in `volumes.json`.
+The TS forces include the coordinate response of the predicted volumes.
+Run `python /path/to/Smite/examples/example_korny_water.py /path/to/model.npz`
+in a working directory to scan a bond, optimize, compute normal modes, and run NVE dynamics.
 
 Each directory provides a `pes_interface.py` defining a `PESCalculator`
 constructed as `PESCalculator(pes_dir, config)`, where `config` is the `qcinput`

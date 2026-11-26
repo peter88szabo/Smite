@@ -45,6 +45,9 @@ COMMON_OPTIONAL_KEYS = {
     "hessian_keyword",
     "orca_hessian_keyword",
     "pes_name",
+    "korny_model",
+    "korny_dispersion",
+    "korny_volumes",
     "pes_path",
     "quiet_hessian",
     "oh_h_index",
@@ -105,6 +108,12 @@ def validate_qchem_input(qcinput, *, require_path=True, strict=False, allowed_ex
         raise ValueError(f"qchem input has unknown key(s): {', '.join(unknown)}")
     normalized["_unknown_qchem_keys"] = unknown
 
+    # An integer cast alone silently changes the requested electronic surface.
+    if qchem == "PES" and normalized.get("korny_model"):
+        for key in ("charge", "multiplicity"):
+            value = normalized[key]
+            if isinstance(value, (bool, np.bool_)) or not isinstance(value, (str, int, np.integer)):
+                raise ValueError(f"qchem key '{key}' must be an integer")
     try:
         normalized["charge"] = int(normalized["charge"])
         normalized["multiplicity"] = int(normalized["multiplicity"])
