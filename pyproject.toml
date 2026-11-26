@@ -43,6 +43,7 @@ all = ["matplotlib", "pyscf", "PySide6"]
 
 [project.scripts]
 smite-gui = "smite_gui.app:main"
+smite-react = "optimizer.reaction_neb:main"
 
 [project.urls]
 Homepage = "https://github.com/peter88szabo/Smite"

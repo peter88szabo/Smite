@@ -47,6 +47,7 @@ COMMON_OPTIONAL_KEYS = {
     "pes_name",
     "korny_model",
     "korny_dispersion",
+    "korny_level",
     "korny_volumes",
     "pes_path",
     "quiet_hessian",

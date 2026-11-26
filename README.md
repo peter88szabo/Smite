@@ -49,7 +49,7 @@ identical to an ordinary single-surface trajectory.
 | `HO2_3Sigma_negative` | HO2, O2(3-Sigma-minus) channel | Fortran, build with `make` |
 | `OH+CH4` | OH + CH4 | analytic Hessian |
 | `H2O+Kr+` | H2O + Kr(+), two electronic states | machine-learned, needs the `mlpes` extra |
-| `Korny` | Elements, charges and multiplicities in the fitted checkpoint | analytic forces, finite-difference Hessian |
+| `Korny` | Elements, charges and multiplicities in the fitted checkpoint | analytic forces, analytic Hessian for supported Korny-H checkpoints |
 
 Install Korny in the Python environment running Smite with
 `python -m pip install -e /path/to/Korny`. Set `qchem="PES"`, `pes_name="Korny"`
@@ -60,6 +60,8 @@ in `ForceField.supported_states`. Energies use the dataset's isolated-atom refer
 `korny_dispersion` accepts `off` (default), `ts`, or `d3` (PBE0-D3(BJ) with ATM).
 For TS, set `korny_volumes` to the separate checkpoint named in `volumes.json`.
 The TS forces include the coordinate response of the predicted volumes.
+For Korny-H, use `korny_level="high"` or `"wb97xd3"`. The default is `"high"`.
+Supported Korny-H checkpoints provide analytic Hessians through the same PES interface.
 Run `python /path/to/Smite/examples/example_korny_water.py /path/to/model.npz`
 in a working directory to scan a bond, optimize, compute normal modes, and run NVE dynamics.
 
@@ -338,6 +340,24 @@ used to project the starting geometry, rather than to approximate free drift.
   `scan_coordinate_2d`, `scan_normal_mode`, and `scan_xyz_file` for relaxed and
   rigid scans, including two-dimensional grids and displacement along a normal
   mode.
+
+## Reaction mechanism discovery
+
+Use `smite-react` or `python -m optimizer.reaction_neb` with the same
+`qcinput` used for Smite geometry optimization. A reactant by itself starts a
+single-ended string search. Supplying a product enables climbing-image NEB.
+Ordered intermediate XYZ files can anchor successive segments. Optional
+conformer sampling expands each well before path searches.
+
+```bash
+smite-react R.xyz --qcinput qc.json --product P.xyz --launches 0 --no-conformers
+smite-react R.xyz --qcinput qc.json --product P.xyz --intermediate I.xyz --launches 0 --curvature-polish
+```
+
+JSON records the verified network, directional barriers and trial outcomes.
+The companion XYZ contains the wells and transition-state geometries.
+See the [reaction discovery guide](REACTION_EXPLORATION.md) for input formats,
+conformer budgets and Korny-H examples.
 
 ## Vibrational analysis and thermochemistry
 
