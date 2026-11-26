@@ -92,6 +92,12 @@ class ReactionExplorationTests(unittest.TestCase):
             self.assertIn(inside["source"], edge["wells"])
             self.assertAlmostEqual(edge["forward_barrier_eV"], .45*4/27, places=6)
 
+    def test_epoxide_bonds_are_excluded_from_automatic_torsions(self):
+        xyz = np.array([[0., 0., 0.], [1.45, 0., 0.], [.72, 1.2, 0.]])
+        symbols = ["C", "C", "O"]
+        bonds = [(0, 1), (0, 2), (1, 2)]
+        self.assertEqual(prepare_genes(symbols, xyz, bonds, ConformerOptions()), [])
+
     def test_ring_puckers_and_substituent_motion(self):
         for n, expected in [(5, 20), (6, 38)]:
             t = np.arange(n)*2*np.pi/n

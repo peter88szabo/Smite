@@ -232,7 +232,8 @@ def prepare_genes(symbols, x, bonds, options):
     else:
         for b, c in bonds:
             left, right = graph[b]-{c}, graph[c]-{b}
-            if not left or not right:
+            # A shared neighbor places the proposed axis inside a three-membered ring.
+            if not left or not right or left & right:
                 continue
             if any(symbols[k] == "C" and len(side) == 3 and all(symbols[n] in HYDROGEN for n in side)
                    for k, side in ((b, left), (c, right))):
